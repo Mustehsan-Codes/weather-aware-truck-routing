@@ -1,3 +1,5 @@
+import type { Heatmap } from '../types/api'
+
 const timeZoneName = (date: Date, timeZone?: string) =>
   new Intl.DateTimeFormat('en-US', { timeZoneName: 'short', timeZone })
     .formatToParts(date)
@@ -58,4 +60,10 @@ export function defaultDeparture(now = new Date()): Date {
   date.setMinutes(0, 0, 0)
   date.setHours(date.getHours() + 2)
   return date
+}
+
+/** "Forecast +12 h · Tue 02:00 CST" for the heatmap slider. */
+export function forecastLabel(heatmap: Heatmap, hourIndex: number): string {
+  const hour = heatmap.hours[hourIndex]
+  return hour ? `Forecast +${hourIndex} h · ${formatDateTime(hour)}` : ''
 }

@@ -6,6 +6,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    // MapLibre alone is ~1.1 MB minified (~300 KB gzipped); it is split into its
+    // own long-cacheable chunk, so the default 500 kB warning doesn't apply.
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         // Keep the map library in its own long-cacheable chunk.

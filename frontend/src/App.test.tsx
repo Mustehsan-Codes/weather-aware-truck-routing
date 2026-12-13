@@ -54,8 +54,9 @@ describe('App', () => {
     })
     renderWithClient(<App />, fakeClient({ searchPlaces, planTrip }))
     await fillAndSubmit()
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Trip too long for this checkpoint spacing')
+    const title = await screen.findByText('Trip too long for this checkpoint spacing')
+    const alert = title.closest('[role="alert"]')
+    expect(alert).not.toBeNull()
     expect(alert).toHaveTextContent('This trip needs 412 weather samples.')
   })
 
