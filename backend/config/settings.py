@@ -53,10 +53,11 @@ if not SECRET_KEY:
     SECRET_KEY = "insecure-local-development-key"  # noqa: S105 - only used with DEBUG on
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS") or (["localhost", "127.0.0.1"] if DEBUG else [])
-# Hugging Face Spaces sets this to the Space's public hostname (e.g. owner-name.hf.space).
-SPACE_HOST = os.environ.get("SPACE_HOST")
-if SPACE_HOST:
-    ALLOWED_HOSTS.append(SPACE_HOST)
+# Vercel sets these to the project's production hostname and to the hostname of
+# the current deployment (no scheme), e.g. my-api.vercel.app.
+for _platform_host in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL"):
+    if os.environ.get(_platform_host):
+        ALLOWED_HOSTS.append(os.environ[_platform_host])
 
 CORS_ALLOWED_ORIGINS = parse_allowed_origins(env_list("CORS_ALLOWED_ORIGINS"), require_https=not DEBUG)
 if DEBUG and not CORS_ALLOWED_ORIGINS:
@@ -87,8 +88,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 # layer valid (system checks, test runner) without writing any file.
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 
-# Single Gunicorn process in production, so this cache, the throttles and the
-# provider rate limiters are shared by every request (see TECHNICAL_DECISIONS.md).
+# Process-local cache. The throttles and provider rate limiters share it within
+# one server instance (see docs/TECHNICAL_DECISIONS.md for the hosting caveat).
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "trips"}}
 
 TEMPLATES: list[dict[str, object]] = []
@@ -138,7 +139,7 @@ SILENCED_SYSTEM_CHECKS = [
     # so there is nothing for CSRF to protect.
     "security.W003",
     # HSTS preload is a decision for the owner of the whole domain; the app is
-    # served from a shared hf.space subdomain.
+    # served from a shared vercel.app subdomain.
     "security.W021",
 ]
 
