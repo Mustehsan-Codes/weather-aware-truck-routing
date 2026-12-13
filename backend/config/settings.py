@@ -53,10 +53,10 @@ if not SECRET_KEY:
     SECRET_KEY = "insecure-local-development-key"  # noqa: S105 - only used with DEBUG on
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS") or (["localhost", "127.0.0.1"] if DEBUG else [])
-# Render sets this to the service's public hostname (e.g. my-api.onrender.com).
-RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+# Hugging Face Spaces sets this to the Space's public hostname (e.g. owner-name.hf.space).
+SPACE_HOST = os.environ.get("SPACE_HOST")
+if SPACE_HOST:
+    ALLOWED_HOSTS.append(SPACE_HOST)
 
 CORS_ALLOWED_ORIGINS = parse_allowed_origins(env_list("CORS_ALLOWED_ORIGINS"), require_https=not DEBUG)
 if DEBUG and not CORS_ALLOWED_ORIGINS:
@@ -130,7 +130,7 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # Render health checks and internal traffic come in over plain HTTP.
+    # Platform health checks may come in over plain HTTP inside the host's network.
     SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
 
 SILENCED_SYSTEM_CHECKS = [
@@ -138,7 +138,7 @@ SILENCED_SYSTEM_CHECKS = [
     # so there is nothing for CSRF to protect.
     "security.W003",
     # HSTS preload is a decision for the owner of the whole domain; the app is
-    # served from a shared onrender.com subdomain.
+    # served from a shared hf.space subdomain.
     "security.W021",
 ]
 

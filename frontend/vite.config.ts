@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  // GitHub Pages serves the app from /<repository>/; local builds use the root.
+  base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
   build: {
     // MapLibre alone is ~1.1 MB minified (~300 KB gzipped); it is split into its

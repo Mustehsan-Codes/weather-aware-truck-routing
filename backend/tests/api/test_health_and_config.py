@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from config.settings import parse_allowed_origins
 
-FRONTEND = "https://weather-routing-web.onrender.com"
+FRONTEND = "https://owner.github.io"
 
 
 @pytest.fixture
