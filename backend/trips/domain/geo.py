@@ -1,0 +1,140 @@
+"""Spherical geometry helpers. All distances are statute miles."""
+
+from __future__ import annotations
+
+import math
+from bisect import bisect_right
+from collections.abc import Sequence
+from itertools import pairwise
+
+from trips.domain.types import LatLng
+
+EARTH_RADIUS_MILES = 3958.7613
+
+
+def haversine_miles(a: LatLng, b: LatLng) -> float:
+    lat1, lat2 = math.radians(a.lat), math.radians(b.lat)
+    dlat = lat2 - lat1
+    dlon = math.radians(b.lon - a.lon)
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * EARTH_RADIUS_MILES * math.asin(min(1.0, math.sqrt(h)))
+
+
+def decode_polyline(encoded: str, precision: int = 6) -> list[LatLng]:
+    """Decode a Google-style encoded polyline (Valhalla uses precision 6)."""
+    factor = 10**precision
+    points: list[LatLng] = []
+    index = lat = lon = 0
+    while index < len(encoded):
+        deltas = []
+        for _ in range(2):
+            shift = result = 0
+            while True:
+                byte = ord(encoded[index]) - 63
+                index += 1
+                result |= (byte & 0x1F) << shift
+                shift += 5
+                if byte < 0x20:
+                    break
+            deltas.append(~(result >> 1) if result & 1 else result >> 1)
+        lat += deltas[0]
+        lon += deltas[1]
+        points.append(LatLng(lat / factor, lon / factor))
+    return points
+
+
+def cumulative_distances(points: Sequence[LatLng]) -> list[float]:
+    """Distance from the first point to each point along the line."""
+    if not points:
+        return []
+    totals = [0.0]
+    for previous, current in pairwise(points):
+        totals.append(totals[-1] + haversine_miles(previous, current))
+    return totals
+
+
+def interpolate_at_distance(points: Sequence[LatLng], cumulative: Sequence[float], distance: float) -> LatLng:
+    """Point at `distance` miles along the line, interpolated within its segment.
+
+    Linear interpolation of lat/lon is accurate enough here because route
+    segments are short (well under a mile between vertices in practice).
+    """
+    if distance <= 0:
+        return points[0]
+    if distance >= cumulative[-1]:
+        return points[-1]
+    segment_end = bisect_right(cumulative, distance)
+    start, end = points[segment_end - 1], points[segment_end]
+    segment_length = cumulative[segment_end] - cumulative[segment_end - 1]
+    fraction = 0.0 if segment_length == 0 else (distance - cumulative[segment_end - 1]) / segment_length
+    return LatLng(start.lat + (end.lat - start.lat) * fraction, start.lon + (end.lon - start.lon) * fraction)
+
+
+def sample_along(points: Sequence[LatLng], cumulative: Sequence[float], spacing_miles: float) -> list[LatLng]:
+    """Evenly spaced points along the line, including both ends."""
+    total = cumulative[-1]
+    count = max(1, math.ceil(total / spacing_miles))
+    return [interpolate_at_distance(points, cumulative, total * i / count) for i in range(count + 1)]
+
+
+def initial_bearing_degrees(a: LatLng, b: LatLng) -> float:
+    lat1, lat2 = math.radians(a.lat), math.radians(b.lat)
+    dlon = math.radians(b.lon - a.lon)
+    x = math.sin(dlon) * math.cos(lat2)
+    y = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(dlon)
+    return (math.degrees(math.atan2(x, y)) + 360) % 360
+
+
+def destination_point(origin: LatLng, bearing_degrees: float, distance_miles: float) -> LatLng:
+    angular = distance_miles / EARTH_RADIUS_MILES
+    bearing = math.radians(bearing_degrees)
+    lat1, lon1 = math.radians(origin.lat), math.radians(origin.lon)
+    lat2 = math.asin(math.sin(lat1) * math.cos(angular) + math.cos(lat1) * math.sin(angular) * math.cos(bearing))
+    lon2 = lon1 + math.atan2(
+        math.sin(bearing) * math.sin(angular) * math.cos(lat1),
+        math.cos(angular) - math.sin(lat1) * math.sin(lat2),
+    )
+    return LatLng(math.degrees(lat2), (math.degrees(lon2) + 540) % 360 - 180)
+
+
+class ProximityIndex:
+    """Answers "is this point within `tolerance` miles of any indexed line?".
+
+    Lines are densified so that point-to-point distance approximates
+    point-to-line distance, then bucketed on a lat/lon grid so each query only
+    checks nearby cells.
+    """
+
+    _CELL_DEGREES = 0.02  # ~1.4 mi of latitude; larger than any tolerance we use
+
+    def __init__(self, tolerance_miles: float) -> None:
+        self.tolerance_miles = tolerance_miles
+        self._cells: dict[tuple[int, int], list[LatLng]] = {}
+
+    def _cell(self, point: LatLng) -> tuple[int, int]:
+        return (math.floor(point.lat / self._CELL_DEGREES), math.floor(point.lon / self._CELL_DEGREES))
+
+    def add_line(self, points: Sequence[LatLng]) -> None:
+        cumulative = cumulative_distances(points)
+        for point in sample_along(points, cumulative, self.tolerance_miles / 4):
+            self._cells.setdefault(self._cell(point), []).append(point)
+
+    def is_near(self, point: LatLng) -> bool:
+        row, col = self._cell(point)
+        for d_row in (-1, 0, 1):
+            for d_col in (-1, 0, 1):
+                for candidate in self._cells.get((row + d_row, col + d_col), ()):
+                    if haversine_miles(point, candidate) <= self.tolerance_miles:
+                        return True
+        return False
+
+
+def overlap_ratio(
+    candidate: Sequence[LatLng],
+    index: ProximityIndex,
+    sample_spacing_miles: float = 0.5,
+) -> float:
+    """Share of the candidate line lying within the index's tolerance of existing lines."""
+    samples = sample_along(candidate, cumulative_distances(candidate), sample_spacing_miles)
+    near = sum(1 for point in samples if index.is_near(point))
+    return near / len(samples)
