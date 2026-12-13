@@ -15,7 +15,7 @@ The API runs on Vercel's free plan. The first request after a quiet period can t
 4. The hourly Open-Meteo forecast is sampled **at each checkpoint's ETA**: wind interpolated between hours, rain + showers and snowfall from the hour containing the ETA.
 5. Each checkpoint is classified with the assessment's wind, rain and snow tables plus the cargo-weight wind rules. The final risk is the worst factor. Missing weather is shown as **Not assessed**, never as Low.
 6. Routes are ranked by fewest Severe miles, then fewest High miles, then lowest distance-weighted average risk, then shortest travel time. Routes with No Travel conditions, or with weather missing for more than 25% of the distance, are never recommended.
-7. The map shows the routes, risk-coded checkpoints with popups, and a corridor weather heatmap (wind, rain or snow) with a 0–48 h forecast slider. A table lists every checkpoint and can be sorted and filtered.
+7. The map shows every route with a distance and time label, all routes' risk-coded checkpoints with popups, route summaries on click, and a corridor weather heatmap (wind, rain or snow) with a 0–48 h forecast slider. Route cards sit in one row below the map, and a table lists the selected route's checkpoints; it can be sorted and filtered, and a row click shows that checkpoint on the map.
 
 ## Running locally
 

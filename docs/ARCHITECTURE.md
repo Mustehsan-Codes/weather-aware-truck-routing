@@ -33,10 +33,11 @@ The browser never calls the routing or weather providers. All calculations happe
    - cargo 1–80,000 lb; spacing 10, 25 or 50
 2. **Routes** (`services/alternatives.py`):
    - One Valhalla request with `costing: truck`, `alternates: 2` and the gross vehicle weight.
-   - If fewer than 3 distinct routes return, try via-points 15% of the route length (10–80 mi) to either side of the main route, at 40% and 60% along it.
+   - If fewer than 3 distinct routes return, try via-points to either side of the main route, at 50%, 30% and 70% along it. A near ring (15% of the route length, 10–80 mi) is tried before a wider one (30%, 20–120 mi), with at most 8 attempts in all.
+   - Near offsets come first because the public Valhalla server rejects routes with via-points longer than 1,500 km (error 154), which wide detours on long trips often exceed.
    - A detour is kept only if it is:
      - **distinct**: under 80% of its length within 0.25 mi of an accepted route
-     - **plausible**: at most 1.5× the main route's duration and 1.6× its length
+     - **plausible**: at most 1.8× the main route's duration and length (the ranking puts weather before time, so a slower but drier route is a real option)
      - **not doubling back**: at most 2% of it within 0.25 mi of a part of itself at least 2 mi further on
 3. **Checkpoints** (`domain/checkpoints.py`):
    - Placed at mile 0, every N miles, and at the destination (merged if within 0.5 mi of the last one).
@@ -91,12 +92,16 @@ These limiters live in process memory. On Vercel each function instance has its 
 | `config.ts` | Validates `VITE_API_BASE_URL` (absolute, https in production) and shows a configuration error screen otherwise |
 | `services/` | API client: timeouts, abort, typed `ApiError`, zod-validated responses, and a readiness gate that waits for `/api/health/` before planning |
 | `hooks/` | Trip planning (stale-response guard), debounced place search, server status |
-| `components/` | Form with an accessible place combobox, recommendation panel, route cards, checkpoint table, map, heatmap controls, legend |
+| `components/` | Form with an accessible place combobox, recommendation panel, route cards (one row of up to three), checkpoint table, map, heatmap toolbar, legend |
 | `utils/` | Formatting, risk colours and labels, GeoJSON builders, heatmap style expressions |
 
-**Map** (`components/MapView.tsx`): one MapLibre instance and three GeoJSON sources (routes, checkpoints, heatmap).
+**Map** (`components/MapView.tsx`): one MapLibre instance and GeoJSON sources for routes, route labels, checkpoints, the heatmap and the truck marker.
 
-- Selecting a route changes paint properties only.
+- Every route's checkpoints are uploaded once per plan. Selecting a route changes paint, filter and sort keys only: its line and dots are drawn on top and larger, and only its checkpoints show risk letters.
+- Each route has a label (name, distance, travel time) placed at the checkpoint furthest from the other routes, so labels don't overlap where routes share a road.
+- Clicking a route opens its summary and selects it; clicking a checkpoint opens its forecast, per-factor risk and load rule. Popups are built from text nodes, never HTML strings.
+- Selecting a row in the checkpoint table moves the map to that checkpoint and opens its popup; clicking a checkpoint on the map highlights its row.
+- The heatmap controls sit in a toolbar above the map and the legend below it, so nothing covers the map or its popups.
 - The heatmap source holds every hour as flat properties (`wind_mph_12`, …). Moving the slider swaps the filter and weight expressions, so it never re-uploads data.
 - Points with no value for an hour are filtered out rather than drawn as calm.
 - A truck marker shows where the selected route expects the truck to be at the slider's hour.

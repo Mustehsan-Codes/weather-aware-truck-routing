@@ -6,11 +6,11 @@ All results below are from real runs on 2026-12-13. CI (GitHub Actions) repeats 
 
 | Check | Result |
 |---|---|
-| Backend `pytest` | 224 passed (4 live tests deselected) |
+| Backend `pytest` | 226 passed (4 live tests deselected) |
 | Backend `pytest -m live` (real Valhalla, Open-Meteo, Photon) | 4 passed |
 | Backend `ruff check`, `ruff format --check` | clean |
 | Backend `mypy` (strict on domain, services, providers) | no issues in 24 files |
-| Frontend `vitest` | 89 tests in 12 files passed |
+| Frontend `vitest` | 97 tests in 12 files passed |
 | Frontend `oxlint --deny-warnings`, `prettier --check`, `tsc -b` | clean |
 | Frontend `vite build` | succeeds |
 
@@ -33,7 +33,7 @@ All results below are from real runs on 2026-12-13. CI (GitHub Actions) repeats 
   - Photon parsing and caching.
   - Retries on 429/5xx only; timeouts mapped to `upstream_timeout`.
 - **services/:**
-  - Alternatives with 1, 2 and 3 provider routes; duplicate, implausible and out-and-back detours rejected; unroutable via-points; provider failure part-way.
+  - Alternatives with 1, 2 and 3 provider routes; duplicate, implausible and out-and-back detours rejected; unroutable via-points; provider failure part-way; via-points alternating sides and widening after the first ring; the attempt cap; the 1.8× plausibility limit.
   - Weather grid budget and corridor spacing.
   - Trip planner: ETA-based sampling, weather partly or fully missing (partial / insufficient / blocked), the 300-cell limit making no weather calls, budget exhaustion.
   - **City pairs:** recorded Valhalla responses for Dallas → Houston, Chicago → Denver and Los Angeles → San Francisco, with metrics recomputed independently from the checkpoints.

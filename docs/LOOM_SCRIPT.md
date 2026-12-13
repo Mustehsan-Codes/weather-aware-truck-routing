@@ -19,12 +19,12 @@ Before recording, open https://weather-routing-api-beta.vercel.app/api/health/ o
 2. Type "Dallas" and pick it with the keyboard; then "Houston". Leave a departure a few hours ahead, 25-mile spacing, 38,000 lb cargo.
 3. Plan routes. Walk through:
    - **Recommendation panel:** which criterion decided it, with the numbers.
-   - **Route cards:** distance, time, arrival, Severe/High miles, average risk, status. Note that B and C are labelled *detour*: Valhalla returned one route, so the app routed real detours and rejected ones that overlap too much, are implausibly long or double back.
-   - **Map:** click a checkpoint popup to show the ETA, the forecast values, each factor's risk, and the load rule when it applies.
+   - **Route cards** (one row under the map, in ranking order): distance, time, arrival, Severe/High miles, average risk, status. Note that B and C are labelled *detour*: Valhalla returned one route, so the app routed real detours and rejected ones that overlap too much, are implausibly long or double back.
+   - **Map:** every route is labelled with its distance and time, and all routes' checkpoints are shown, with the selected route on top. Click a route line for its summary; click a checkpoint for the ETA, the forecast values, each factor's risk, and the load rule when it applies.
    - **Heatmap:** switch wind → rain → snow, drag the slider to +24 h, press play. The truck marker shows where the selected route expects the truck to be at that hour.
-   - **Checkpoint table:** sort by risk, filter to High and above.
+   - **Checkpoint table:** sort by risk, filter by level, and click a row to jump to that checkpoint on the map.
 4. Change the cargo to 30,000 and then 30,001 lb on a windy day to show the load rule (or explain it from the popup).
-5. Switch to 10-mile spacing on Chicago → Denver to show the density, and the "only 2 distinct routes" notice.
+5. Switch to 10-mile spacing on Chicago → Denver to show the density; it now finds a third route by detour.
 
 ## 3. How it works (4:00–7:30)
 
@@ -41,8 +41,8 @@ Before recording, open https://weather-routing-api-beta.vercel.app/api/health/ o
 ## 4. Quality and limits (7:30–9:00)
 
 - Tests:
-  - 224 backend tests (risk edges, provider validation, concurrency races, recorded city pairs).
-  - 89 frontend tests.
+  - 226 backend tests (risk edges, provider validation, concurrency races, recorded city pairs).
+  - 97 frontend tests.
   - CI on every push.
 - Provider protection: Valhalla 1 request/s limiter, Open-Meteo budget, caching, throttles.
 - Honest limitations:

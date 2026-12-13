@@ -40,6 +40,8 @@ Valhalla often returns fewer alternates than requested (one route for Dallas →
 
 - The "double back" check was added after testing showed a detour making a short out-and-back spur to reach its via-point.
 - Detours are labelled as such in the API and the UI.
+- The first version tried four wide via-points and often stopped at two routes (Chicago → Denver, for example): wide detours on long trips went over the public server's 1,500 km limit for via routes. Trying near offsets first, then wider ones, at three positions along the route, gave three routes for each of six test pairs in live runs (Chicago → Denver, Dallas → Houston, Seattle → Portland, Denver → Salt Lake City, Miami → Orlando, Kansas City → St. Louis).
+- Because the ranking follows the brief strictly (average risk before travel time), a detour can be recommended over a much faster route when its average risk is slightly lower. For New York → Chicago in one run, a detour almost 4 hours longer won on 0.00 vs 0.03 average risk, and the recommendation text says so with both numbers.
 - If three distinct routes can't be found, the app shows fewer, with a notice.
 
 ## Checkpoint limit instead of silent thinning
