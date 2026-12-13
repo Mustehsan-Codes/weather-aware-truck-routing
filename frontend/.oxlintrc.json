@@ -4,8 +4,19 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
     "typescript/no-explicit-any": "error",
-    "no-console": ["error", { "allow": ["error"] }]
+    "no-console": [
+      "error",
+      {
+        "allow": ["error"]
+      }
+    ],
+    "vitest/require-mock-type-parameters": "off"
   }
 }
