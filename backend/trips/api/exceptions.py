@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.core.exceptions import RequestDataTooBig
 from rest_framework import exceptions as drf_exceptions
 from rest_framework import status
 from rest_framework.response import Response
@@ -41,6 +42,10 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response |
         )
         return error_response(exc.code, exc.message, http_status, retry_after=exc.retry_after_seconds)
 
+    if isinstance(exc, RequestDataTooBig):
+        return error_response(
+            "payload_too_large", "The request body is too large.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+        )
     if isinstance(exc, drf_exceptions.ValidationError):
         return error_response("invalid_input", "Some fields are invalid.", status.HTTP_400_BAD_REQUEST, exc.detail)
     if isinstance(exc, drf_exceptions.Throttled):
