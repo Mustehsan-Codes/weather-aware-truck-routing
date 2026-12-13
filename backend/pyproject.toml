@@ -2,6 +2,19 @@
 name = "weather-aware-truck-routing-api"
 version = "1.0.0"
 requires-python = ">=3.10"
+# Runtime dependencies, pinned exactly as in requirements.txt (a test keeps the
+# two in sync). Vercel installs from this list when pyproject.toml is present.
+dependencies = [
+    "Django==5.2.20",
+    "djangorestframework==3.18.3",
+    "django-cors-headers==4.9.0",
+    "requests==2.34.2",
+    "gunicorn==23.0.0",
+]
+
+# A deployable application, not an installable package.
+[tool.uv]
+package = false
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.test_settings"
