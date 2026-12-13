@@ -7,7 +7,7 @@ labelled test data), so the expected metrics can be recomputed independently.
 
 import itertools
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 import responses
@@ -78,11 +78,15 @@ def test_checkpoints_spacing_etas_and_represented_miles(run_plan, pair, interval
         gaps = [b - a for a, b in itertools.pairwise(distances)]
         assert all(g == pytest.approx(interval) for g in gaps[:-1])
         assert 0 < gaps[-1] <= interval + 0.5
-        length = cumulative_distances(route.provider_route.points)[-1]
+        # Miles follow the engine's reported length, not the measured shape length.
+        length = route.provider_route.distance_miles
+        assert cumulative_distances(route.provider_route.points)[-1] != pytest.approx(length, rel=1e-6)
         assert distances[-1] == pytest.approx(length)
         assert sum(c.position.represented_miles for c in route.checkpoints) == pytest.approx(length)
         etas = [c.eta for c in route.checkpoints]
         assert etas == sorted(etas) and etas[0] == DEPARTURE
+        arrival = DEPARTURE + timedelta(seconds=route.provider_route.duration_seconds)
+        assert abs((etas[-1] - arrival).total_seconds()) < 1  # maneuver times sum to the total
         assert route.eta_method == "maneuver"
 
 

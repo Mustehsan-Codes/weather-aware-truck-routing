@@ -182,7 +182,12 @@ class TripPlanner:
 
     @staticmethod
     def _time_route(route: ProviderRoute, source: RouteSource, request: PlanRequest) -> _RouteTiming:
-        cumulative = cumulative_distances(route.points)
+        # The engine's reported length and the measured length of its shape differ
+        # slightly (about 0.1%). Scale to the reported length so checkpoint miles,
+        # represented miles and the route distance shown to the user agree.
+        measured = cumulative_distances(route.points)
+        scale = route.distance_miles / measured[-1] if measured[-1] > 0 and route.distance_miles > 0 else 1.0
+        cumulative = [miles * scale for miles in measured]
         positions = build_checkpoints(route.points, cumulative, request.interval_miles)
         profile = build_timing_profile(route.maneuvers, cumulative, route.duration_seconds)
         etas = [arrival_time(request.departure, profile, p.distance_miles) for p in positions]

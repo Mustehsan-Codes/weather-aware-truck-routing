@@ -6,7 +6,7 @@ All results below are from real runs on 2026-12-13. CI (GitHub Actions) repeats 
 
 | Check | Result |
 |---|---|
-| Backend `pytest` | 226 passed (4 live tests deselected) |
+| Backend `pytest` | 227 passed (4 live tests deselected) |
 | Backend `pytest -m live` (real Valhalla, Open-Meteo, Photon) | 4 passed |
 | Backend `ruff check`, `ruff format --check` | clean |
 | Backend `mypy` (strict on domain, services, providers) | no issues in 24 files |

@@ -41,7 +41,7 @@ Before recording, open https://weather-routing-api-beta.vercel.app/api/health/ o
 ## 4. Quality and limits (7:30–9:00)
 
 - Tests:
-  - 226 backend tests (risk edges, provider validation, concurrency races, recorded city pairs).
+  - 227 backend tests (risk edges, provider validation, concurrency races, recorded city pairs).
   - 97 frontend tests.
   - CI on every push.
 - Provider protection: Valhalla 1 request/s limiter, Open-Meteo budget, caching, throttles.

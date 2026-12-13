@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -42,6 +43,17 @@ def test_calm_trip_is_fully_assessed_and_recommended():
     assert [c.position.distance_miles for c in route.checkpoints][:3] == pytest.approx([0, 25, 50])
     assert plan.gross_vehicle_weight_lb == 55_000
     assert plan.gross_vehicle_weight_t == 24.95
+
+
+def test_checkpoint_miles_use_the_reported_route_length():
+    measured = make_route(START, END)
+    reported = replace(measured, distance_miles=measured.distance_miles * 1.004)
+    route = single_route_planner(FakeWeather(), route=reported).plan(request()).routes[0]
+    last = route.checkpoints[-1]
+    assert last.position.distance_miles == pytest.approx(reported.distance_miles)
+    assert sum(c.position.represented_miles for c in route.checkpoints) == pytest.approx(reported.distance_miles)
+    assert last.position.point.lat == pytest.approx(END.lat, abs=1e-6)
+    assert last.eta == DEPARTURE + timedelta(seconds=reported.duration_seconds)
 
 
 def test_etas_increase_and_weather_is_taken_at_each_arrival_time():
