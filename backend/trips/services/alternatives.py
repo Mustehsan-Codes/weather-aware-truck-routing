@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Literal
 
 from trips.domain.geo import (
@@ -39,20 +40,25 @@ PROVIDER_ALTERNATES = TARGET_ROUTE_COUNT - 1
 MAX_OVERLAP = 0.80
 OVERLAP_TOLERANCE_MILES = 0.25
 
-# Detour plausibility relative to the primary route.
-MAX_DURATION_RATIO = 1.5
-MAX_DISTANCE_RATIO = 1.6
+# Detour plausibility relative to the primary route. A detour may be much
+# slower (e.g. a mountain road instead of the interstate): the ranking puts
+# weather first, so a slower but drier route is a legitimate option.
+MAX_DURATION_RATIO = 1.8
+MAX_DISTANCE_RATIO = 1.8
 
 # Forcing a route through a via point next to the main road can produce an
 # out-and-back spur; a detour that retraces more than this share is rejected.
 MAX_BACKTRACK_SHARE = 0.02
 
-# Via points: perpendicular to the route at these fractions of its length,
-# offset by a share of the route length (clamped).
-DETOUR_POSITIONS = (0.4, 0.6)
-DETOUR_OFFSET_SHARE = 0.15
-DETOUR_OFFSET_MIN_MILES = 10.0
-DETOUR_OFFSET_MAX_MILES = 80.0
+# Via points sit perpendicular to the route, at a fraction of its length and
+# on alternating sides. Near offsets are tried first; on many corridors they
+# rejoin the main road too soon to count as different, so a wider ring follows.
+# Each ring is (share of route length, min miles, max miles). Long trips cap
+# the offset because the public server limits via routes to 1,500 km.
+DETOUR_CANDIDATES = ((0.5, 90), (0.5, -90), (0.3, -90), (0.7, 90), (0.3, 90), (0.7, -90))
+DETOUR_OFFSET_RINGS = ((0.15, 10.0, 80.0), (0.30, 20.0, 120.0))
+# Each attempt is one routing request (at most 1/s on the public server).
+MAX_DETOUR_ATTEMPTS = 8
 
 RouteSource = Literal["provider", "detour"]
 
@@ -70,22 +76,17 @@ class RouteSearchResult:
 
 
 def detour_via_points(primary: ProviderRoute) -> Iterator[LatLng]:
-    """Via points alternating sides of the route, so early candidates differ the most."""
+    """Via points ring by ring, alternating sides, so early candidates differ the most."""
     points = primary.points
     cumulative = cumulative_distances(points)
     total = cumulative[-1]
-    offset = min(DETOUR_OFFSET_MAX_MILES, max(DETOUR_OFFSET_MIN_MILES, total * DETOUR_OFFSET_SHARE))
-    sides = (
-        (DETOUR_POSITIONS[0], 90),
-        (DETOUR_POSITIONS[1], -90),
-        (DETOUR_POSITIONS[0], -90),
-        (DETOUR_POSITIONS[1], 90),
-    )
-    for fraction, turn in sides:
-        anchor = interpolate_at_distance(points, cumulative, total * fraction)
-        ahead = interpolate_at_distance(points, cumulative, min(total, total * fraction + 1.0))
-        heading = initial_bearing_degrees(anchor, ahead)
-        yield destination_point(anchor, heading + turn, offset)
+    for share, min_miles, max_miles in DETOUR_OFFSET_RINGS:
+        offset = min(max_miles, max(min_miles, total * share))
+        for fraction, turn in DETOUR_CANDIDATES:
+            anchor = interpolate_at_distance(points, cumulative, total * fraction)
+            ahead = interpolate_at_distance(points, cumulative, min(total, total * fraction + 1.0))
+            heading = initial_bearing_degrees(anchor, ahead)
+            yield destination_point(anchor, heading + turn, offset)
 
 
 def find_routes(
@@ -115,7 +116,7 @@ def find_routes(
         accept(route, "provider")
 
     primary = result.routes[0].route
-    for via in detour_via_points(primary):
+    for via in islice(detour_via_points(primary), MAX_DETOUR_ATTEMPTS):
         if len(result.routes) >= TARGET_ROUTE_COUNT:
             break
         try:

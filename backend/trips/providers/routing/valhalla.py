@@ -16,8 +16,9 @@ from trips.providers.routing.base import ProviderRoute
 
 logger = logging.getLogger(__name__)
 
-# Valhalla error codes meaning "these locations can't be connected by road",
-# as opposed to a server or request-format problem.
+# Valhalla error codes meaning "no route for these locations", as opposed to a
+# server or request-format problem: 154 is the server's distance limit (1,500 km
+# for routes through a via point), the others mean no road connects them.
 NO_ROUTE_ERROR_CODES = {154, 170, 171, 172, 442, 443}
 SHAPE_PRECISION = 6
 
