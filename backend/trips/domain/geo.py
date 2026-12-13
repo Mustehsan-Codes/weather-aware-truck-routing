@@ -138,3 +138,35 @@ def overlap_ratio(
     samples = sample_along(candidate, cumulative_distances(candidate), sample_spacing_miles)
     near = sum(1 for point in samples if index.is_near(point))
     return near / len(samples)
+
+
+def simplify_line(points: Sequence[LatLng], tolerance_degrees: float) -> list[LatLng]:
+    """Ramer-Douglas-Peucker simplification for display geometry.
+
+    Analysis always runs on the full geometry; this only shrinks what is sent
+    to the browser.
+    """
+    if len(points) < 3:
+        return list(points)
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        start, end = stack.pop()
+        a, b = points[start], points[end]
+        dx, dy = b.lon - a.lon, b.lat - a.lat
+        length_sq = dx * dx + dy * dy
+        farthest, max_dist = -1, tolerance_degrees
+        for i in range(start + 1, end):
+            p = points[i]
+            if length_sq == 0:
+                dist = math.hypot(p.lon - a.lon, p.lat - a.lat)
+            else:
+                t = max(0.0, min(1.0, ((p.lon - a.lon) * dx + (p.lat - a.lat) * dy) / length_sq))
+                dist = math.hypot(p.lon - (a.lon + t * dx), p.lat - (a.lat + t * dy))
+            if dist > max_dist:
+                farthest, max_dist = i, dist
+        if farthest != -1:
+            keep[farthest] = True
+            stack.extend([(start, farthest), (farthest, end)])
+    return [p for p, kept in zip(points, keep, strict=True) if kept]
