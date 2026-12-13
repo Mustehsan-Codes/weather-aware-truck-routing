@@ -87,25 +87,26 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
           </select>
         </label>
       </div>
+      <p className="px-3 pt-2 text-xs text-slate-500">
+        Weather at each checkpoint’s estimated arrival time (model estimate: no rest breaks or traffic). Times
+        in your time zone. Weather data by{' '}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
+          Open-Meteo.com
+        </a>{' '}
+        (
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          CC BY 4.0
+        </a>
+        ).
+      </p>
       <div className="max-h-96 overflow-auto">
         <table className="w-full text-xs">
-          <caption className="px-3 py-2 text-left text-slate-500">
-            Weather at each checkpoint’s estimated arrival time (model estimate: no rest breaks or traffic).
-            Times in your time zone. Weather data by{' '}
-            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
-              Open-Meteo.com
-            </a>{' '}
-            (
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              CC BY 4.0
-            </a>
-            ).
-          </caption>
+          <caption className="sr-only">Checkpoints for {route.name}</caption>
           <thead className="sticky top-0 bg-slate-50 text-slate-600">
             <tr>
               {header('seq', 'Mile')}
