@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -42,7 +43,8 @@ class PhotonGeocoder:
 
     def search(self, query: str) -> list[Place]:
         normalized = " ".join(query.split()).lower()
-        key = f"photon:{normalized}"
+        # Hashed: user text may contain spaces or symbols that some cache backends reject.
+        key = "photon:" + hashlib.sha256(normalized.encode()).hexdigest()
         cached = self.cache.get(key)
         if cached is not None:
             return list(cached)
