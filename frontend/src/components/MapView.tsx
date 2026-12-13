@@ -58,6 +58,27 @@ interface MapViewProps {
   selectedRoute: Route | null
   heatmap: HeatmapSettings
   onSelectRoute: (routeId: string) => void
+  /** A checkpoint chosen outside the map (e.g. in the table): fly to it and open its popup. */
+  focus?: CheckpointRef | null
+  onSelectCheckpoint?: (checkpoint: CheckpointRef) => void
+}
+
+export interface CheckpointRef {
+  routeId: string
+  seq: number
+}
+
+function openPopup(
+  map: MapLibreMap,
+  popupRef: { current: Popup | null },
+  lngLat: [number, number],
+  content: HTMLElement,
+) {
+  popupRef.current?.remove()
+  popupRef.current = new Popup({ maxWidth: '300px', closeButton: true })
+    .setLngLat(lngLat)
+    .setDOMContent(content)
+    .addTo(map)
 }
 
 /** Small DOM builder: popups are built from text nodes only, never HTML strings. */
@@ -243,18 +264,27 @@ function addLayers(map: MapLibreMap) {
   })
 }
 
-export function MapView({ plan, selectedRoute, heatmap, onSelectRoute }: MapViewProps) {
+export function MapView({
+  plan,
+  selectedRoute,
+  heatmap,
+  onSelectRoute,
+  focus = null,
+  onSelectCheckpoint,
+}: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Marker[]>([])
   const popupRef = useRef<Popup | null>(null)
   const selectRef = useRef(onSelectRoute)
+  const selectCheckpointRef = useRef(onSelectCheckpoint)
   const planRef = useRef(plan)
   const [ready, setReady] = useState(false)
   const [failed] = useState(() => !supportsWebGL())
 
   useEffect(() => {
     selectRef.current = onSelectRoute
+    selectCheckpointRef.current = onSelectCheckpoint
     planRef.current = plan
   })
 
@@ -279,13 +309,8 @@ export function MapView({ plan, selectedRoute, heatmap, onSelectRoute }: MapView
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     map.addControl(new ScaleControl({ unit: 'imperial' }), 'bottom-left')
 
-    const showPopup = (lngLat: [number, number], content: HTMLElement) => {
-      popupRef.current?.remove()
-      popupRef.current = new Popup({ maxWidth: '300px', closeButton: true })
-        .setLngLat(lngLat)
-        .setDOMContent(content)
-        .addTo(map)
-    }
+    const showPopup = (lngLat: [number, number], content: HTMLElement) =>
+      openPopup(map, popupRef, lngLat, content)
 
     map.on('load', () => {
       addLayers(map)
@@ -307,6 +332,7 @@ export function MapView({ plan, selectedRoute, heatmap, onSelectRoute }: MapView
       const checkpoint = route?.checkpoints.find((c) => c.seq === properties?.seq)
       if (!route || !checkpoint) return
       selectRef.current(route.id)
+      selectCheckpointRef.current?.({ routeId: route.id, seq: checkpoint.seq })
       showPopup([checkpoint.lon, checkpoint.lat], checkpointPopup(checkpoint, route))
     })
     for (const layer of [LAYERS.route, LAYERS.checkpoints]) {
@@ -379,6 +405,17 @@ export function MapView({ plan, selectedRoute, heatmap, onSelectRoute }: MapView
     map.setLayoutProperty(LAYERS.checkpoints, 'circle-sort-key', ['case', isSelectedCheckpoint, 1, 0])
     map.setFilter(LAYERS.checkpointLabels, isSelectedCheckpoint)
   }, [selectedRoute, ready])
+
+  // Checkpoint picked outside the map.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !focus) return
+    const route = planRef.current?.routes.find((r) => r.id === focus.routeId)
+    const checkpoint = route?.checkpoints.find((c) => c.seq === focus.seq)
+    if (!route || !checkpoint) return
+    map.easeTo({ center: [checkpoint.lon, checkpoint.lat], zoom: Math.max(map.getZoom(), 7), duration: 600 })
+    openPopup(map, popupRef, [checkpoint.lon, checkpoint.lat], checkpointPopup(checkpoint, route))
+  }, [focus, ready])
 
   // Heatmap hour/variable: paint and filter only, the data stays on the GPU.
   useEffect(() => {

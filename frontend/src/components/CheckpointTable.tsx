@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import { Fragment, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, MapPin } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { AssessedRisk, Checkpoint, Route } from '../types/api'
 import { formatDateTime, formatMiles } from '../utils/format'
@@ -27,6 +27,18 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
     direction: 'ascending',
   })
   const [filter, setFilter] = useState<AssessedRisk | 'all'>('all')
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Keep the row picked on the map visible inside the scroll area (not the page).
+  useEffect(() => {
+    const container = scrollRef.current
+    const row = container?.querySelector<HTMLElement>(`[data-seq="${selectedSeq}"]`)
+    if (!container || !row) return
+    const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top
+    if (top < 40 || top > container.clientHeight - row.offsetHeight) {
+      container.scrollTop += top - container.clientHeight / 2
+    }
+  }, [selectedSeq])
 
   const rows = useMemo(() => {
     const filtered = route.checkpoints.filter((c) => filter === 'all' || c.final_risk === filter)
@@ -89,7 +101,7 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
       </div>
       <p className="px-3 pt-2 text-xs text-slate-500">
         Weather at each checkpoint’s estimated arrival time (model estimate: no rest breaks or traffic). Times
-        in your time zone. Weather data by{' '}
+        in your time zone.{onSelect && ' Select a row to show it on the map.'} Weather data by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
           Open-Meteo.com
         </a>{' '}
@@ -104,7 +116,7 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
         </a>
         ).
       </p>
-      <div className="max-h-96 overflow-auto">
+      <div ref={scrollRef} className="mt-2 max-h-[28rem] overflow-auto">
         <table className="w-full text-xs">
           <caption className="sr-only">Checkpoints for {route.name}</caption>
           <thead className="sticky top-0 bg-slate-50 text-slate-600">
@@ -130,12 +142,27 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
             {rows.map((checkpoint) => (
               <tr
                 key={checkpoint.seq}
+                data-seq={checkpoint.seq}
                 onClick={onSelect ? () => onSelect(checkpoint.seq) : undefined}
                 className={`border-t border-slate-100 ${onSelect ? 'cursor-pointer hover:bg-sky-50' : ''} ${
                   checkpoint.seq === selectedSeq ? 'bg-sky-100' : ''
                 }`}
               >
-                <td className="px-2 py-1.5 tabular-nums">{formatMiles(checkpoint.distance_miles)}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">
+                  {onSelect ? (
+                    // The row handles the click; the button gives keyboard users the same action.
+                    <button
+                      type="button"
+                      aria-label={`Show mile ${Math.round(checkpoint.distance_miles)} on the map`}
+                      className="inline-flex items-center gap-1 rounded hover:text-sky-700 focus-visible:outline-2 focus-visible:outline-sky-600"
+                    >
+                      <MapPin aria-hidden className="h-3.5 w-3.5 text-slate-400" />
+                      {formatMiles(checkpoint.distance_miles)}
+                    </button>
+                  ) : (
+                    formatMiles(checkpoint.distance_miles)
+                  )}
+                </td>
                 <td className="px-2 py-1.5 whitespace-nowrap">{formatDateTime(checkpoint.eta)}</td>
                 {checkpoint.weather ? (
                   <>

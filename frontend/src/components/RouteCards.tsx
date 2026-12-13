@@ -24,25 +24,25 @@ export function RouteCards({ plan, selectedId, onSelect }: RouteCardsProps) {
   const colorIndex = new Map(plan.routes.map((route, index) => [route.id, index]))
 
   return (
-    <ul className="space-y-2" aria-label="Route options">
-      {routes.map((route) => {
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-3" aria-label="Route options">
+      {routes.map((route, rank) => {
         const selected = route.id === selectedId
         const recommended = route.id === plan.recommendation.route_id
         const notEligible = ineligibleReason(route)
         const color = ROUTE_COLORS[colorIndex.get(route.id) ?? 0]
         return (
-          <li key={route.id}>
+          <li key={route.id} className="min-w-0">
             <button
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(route.id)}
-              className={`w-full rounded-lg border bg-white p-3 text-left shadow-sm transition hover:border-sky-400 ${
+              style={{ borderTopColor: color }}
+              className={`flex h-full w-full flex-col rounded-lg border border-t-4 bg-white p-3 text-left shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                 selected ? 'border-sky-500 ring-2 ring-sky-500/40' : 'border-slate-200'
               }`}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span aria-hidden className="h-3 w-6 rounded-full" style={{ background: color }} />
-                <span className="font-semibold">{route.name}</span>
+                <span className="text-lg font-semibold">{route.name}</span>
                 <StatusBadge status={route.analysis_status} />
                 {recommended && (
                   <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
@@ -57,6 +57,12 @@ export function RouteCards({ plan, selectedId, onSelect }: RouteCardsProps) {
                     Detour alternative
                   </span>
                 )}
+                <span
+                  className="ml-auto text-xs text-slate-500"
+                  title="Position in the recommendation ranking"
+                >
+                  #{rank + 1} of {routes.length}
+                </span>
               </div>
               {route.summary && <p className="mt-1 truncate text-xs text-slate-500">via {route.summary}</p>}
               <dl className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
@@ -88,7 +94,7 @@ export function RouteCards({ plan, selectedId, onSelect }: RouteCardsProps) {
                   <dd className="font-medium">{averageRiskLabel(route.metrics.average_risk)}</dd>
                 </div>
               </dl>
-              <p className="mt-2 text-xs text-slate-600">{statusSummary(route)}</p>
+              <p className="mt-auto pt-2 text-xs text-slate-600">{statusSummary(route)}</p>
               {notEligible && <p className="mt-1 text-xs font-semibold text-red-800">{notEligible}</p>}
             </button>
           </li>

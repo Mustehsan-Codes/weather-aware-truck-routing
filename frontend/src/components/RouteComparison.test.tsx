@@ -147,6 +147,20 @@ describe('CheckpointTable', () => {
     expect(screen.getByText('Wind 40.0 mph: Severe')).toBeInTheDocument()
   })
 
+  it('picks a checkpoint from the table, by mouse or keyboard, and marks the selected row', async () => {
+    const onSelect = vi.fn()
+    const { rerender } = render(<CheckpointTable route={route} onSelect={onSelect} />)
+    await userEvent.click(screen.getByText('Weather unavailable'))
+    expect(onSelect).toHaveBeenLastCalledWith(2)
+    screen.getByRole('button', { name: 'Show mile 25 on the map' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenLastCalledWith(1)
+    rerender(<CheckpointTable route={route} onSelect={onSelect} selectedSeq={1} />)
+    expect(screen.getByRole('button', { name: 'Show mile 25 on the map' }).closest('tr')).toHaveClass(
+      'bg-sky-100',
+    )
+  })
+
   it('highlights the load rule that changed the risk', () => {
     render(<CheckpointTable route={route} />)
     expect(screen.getByText('Wind 35–44 mph with a load over 40,000 lb is Severe')).toHaveClass(

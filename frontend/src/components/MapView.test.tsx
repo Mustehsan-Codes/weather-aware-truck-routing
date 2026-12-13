@@ -14,6 +14,8 @@ class FakeMap {
   setLayoutProperty = vi.fn()
   setFilter = vi.fn()
   fitBounds = vi.fn()
+  easeTo = vi.fn()
+  getZoom = () => 5
   addControl = vi.fn()
   addLayer = vi.fn()
   remove = vi.fn()
@@ -190,6 +192,45 @@ describe('MapView', () => {
     const text = popups.at(-1)?.content?.textContent ?? ''
     expect(text).toMatch(/^Route B · Mile \d+/)
     expect(text).not.toContain(' mi ·')
+  })
+
+  it('reports a clicked checkpoint so the table can highlight it', async () => {
+    const { map, plan } = await renderMap()
+    const onSelectCheckpoint = vi.fn()
+    const { MapView } = await import('./MapView')
+    render(
+      <MapView
+        plan={plan}
+        selectedRoute={plan.routes[0] ?? null}
+        heatmap={settings}
+        onSelectRoute={vi.fn()}
+        onSelectCheckpoint={onSelectCheckpoint}
+      />,
+    )
+    const latest = mapInstances.at(-1) as FakeMap
+    expect(latest).not.toBe(map)
+    latest.handlers.get('click:checkpoint-circles')?.({
+      features: [{ properties: { routeId: 'route-b', seq: 1 } }],
+    })
+    expect(onSelectCheckpoint).toHaveBeenCalledWith({ routeId: 'route-b', seq: 1 })
+  })
+
+  it('flies to a checkpoint picked outside the map and opens its popup', async () => {
+    const { map, plan, view, MapView } = await renderMap()
+    const checkpoint = plan.routes[0]?.checkpoints[1]
+    view.rerender(
+      <MapView
+        plan={plan}
+        selectedRoute={plan.routes[0] ?? null}
+        heatmap={settings}
+        onSelectRoute={vi.fn()}
+        focus={{ routeId: 'route-a', seq: checkpoint?.seq ?? 1 }}
+      />,
+    )
+    expect(map.easeTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [checkpoint?.lon, checkpoint?.lat], zoom: 7 }),
+    )
+    expect(popups.at(-1)?.content?.textContent).toMatch(/^Route A · Mile \d+/)
   })
 
   it('shows a fallback message without WebGL', async () => {
