@@ -80,3 +80,11 @@ def test_via_points_alternate_sides_of_the_route():
     assert sides[0] != sides[1]
     assert sides[2] != sides[3]
     assert sides[0] != sides[2]  # same position as the first, other side
+
+
+def test_detour_that_doubles_back_is_rejected():
+    mid = LatLng(35.0, -98.5)
+    spur = make_route(A, mid, LatLng(35.2, -98.5), mid, B)  # out-and-back to the via point
+    routing = FakeRouting([direct], detours=[spur, north, south])
+    result = search(routing)
+    assert [r.route for r in result.routes] == [direct, north, south]

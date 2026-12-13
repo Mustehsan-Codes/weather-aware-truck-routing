@@ -1,7 +1,9 @@
 import pytest
 
+from tests.fakes import line_through
 from trips.domain.geo import (
     ProximityIndex,
+    backtrack_share,
     cumulative_distances,
     decode_polyline,
     destination_point,
@@ -62,3 +64,20 @@ def test_overlap_ratio_identical_and_disjoint_lines():
 
     parallel = [destination_point(p, 90, 20) for p in line]
     assert overlap_ratio(parallel, index) == 0.0
+
+
+def test_backtrack_share_flags_out_and_back_spurs():
+    a, b = LatLng(35.0, -100.0), LatLng(35.0, -98.0)  # ~113 mi
+    spur_end = LatLng(35.15, -99.0)  # ~10 mi north of the midpoint
+    middle = LatLng(35.0, -99.0)
+    straight = line_through(a, b)
+    with_spur = line_through(a, middle, spur_end, middle, b)
+    assert backtrack_share(straight) == 0
+    assert 0.12 < backtrack_share(with_spur) < 0.2  # ~2 x 10 mi of ~133 mi
+
+
+def test_backtrack_share_ignores_short_loops_and_short_lines():
+    a = LatLng(35.0, -100.0)
+    tiny_loop = line_through(a, LatLng(35.005, -99.995), LatLng(35.0, -99.99), LatLng(35.0, -99.5), step_miles=0.1)
+    assert backtrack_share(tiny_loop) == 0
+    assert backtrack_share([a, LatLng(35.01, -100.0)]) == 0

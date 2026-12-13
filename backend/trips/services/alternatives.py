@@ -5,8 +5,8 @@ requested (one route is common on corridors with a single sensible highway).
 In that case we ask for real routes forced through a point offset to either
 side of the main route. Each candidate is still a route computed by the
 engine; it is kept only if it is clearly different from the routes we already
-have and not an absurd detour. If three distinct routes don't exist, we
-return what we found and say so.
+have, not an absurd detour, and doesn't double back on itself. If three
+distinct routes don't exist, we return what we found and say so.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from typing import Literal
 
 from trips.domain.geo import (
     ProximityIndex,
+    backtrack_share,
     cumulative_distances,
     destination_point,
     initial_bearing_degrees,
@@ -41,6 +42,10 @@ OVERLAP_TOLERANCE_MILES = 0.25
 # Detour plausibility relative to the primary route.
 MAX_DURATION_RATIO = 1.5
 MAX_DISTANCE_RATIO = 1.6
+
+# Forcing a route through a via point next to the main road can produce an
+# out-and-back spur; a detour that retraces more than this share is rejected.
+MAX_BACKTRACK_SHARE = 0.02
 
 # Via points: perpendicular to the route at these fractions of its length,
 # offset by a share of the route length (clamped).
@@ -128,7 +133,7 @@ def find_routes(
         detour = detours[0]
         too_slow = detour.duration_seconds > primary.duration_seconds * MAX_DURATION_RATIO
         too_long = detour.distance_miles > primary.distance_miles * MAX_DISTANCE_RATIO
-        if too_slow or too_long:
+        if too_slow or too_long or backtrack_share(detour.points) > MAX_BACKTRACK_SHARE:
             continue
         accept(detour, "detour")
 

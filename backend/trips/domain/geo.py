@@ -140,6 +140,46 @@ def overlap_ratio(
     return near / len(samples)
 
 
+def backtrack_share(
+    points: Sequence[LatLng],
+    tolerance_miles: float = 0.25,
+    min_separation_miles: float = 2.0,
+    sample_spacing_miles: float = 0.25,
+) -> float:
+    """Share of a line that runs back over itself, e.g. an out-and-back spur.
+
+    A sample counts when it lies within `tolerance_miles` of another part of
+    the same line that is at least `min_separation_miles` further along it.
+    The separation keeps short loops such as interchange ramps from counting.
+    """
+    cumulative = cumulative_distances(points)
+    total = cumulative[-1]
+    if total <= min_separation_miles:
+        return 0.0
+    samples = sample_along(points, cumulative, sample_spacing_miles)
+    step = total / (len(samples) - 1)
+    min_index_gap = min_separation_miles / step
+    cell_degrees = ProximityIndex._CELL_DEGREES
+    grid: dict[tuple[int, int], list[int]] = {}
+
+    def cell(point: LatLng) -> tuple[int, int]:
+        return (math.floor(point.lat / cell_degrees), math.floor(point.lon / cell_degrees))
+
+    for i, point in enumerate(samples):
+        grid.setdefault(cell(point), []).append(i)
+
+    def doubles_back(i: int, point: LatLng) -> bool:
+        row, col = cell(point)
+        return any(
+            abs(i - j) >= min_index_gap and haversine_miles(point, samples[j]) <= tolerance_miles
+            for d_row in (-1, 0, 1)
+            for d_col in (-1, 0, 1)
+            for j in grid.get((row + d_row, col + d_col), ())
+        )
+
+    return sum(1 for i, point in enumerate(samples) if doubles_back(i, point)) / len(samples)
+
+
 def simplify_line(points: Sequence[LatLng], tolerance_degrees: float) -> list[LatLng]:
     """Ramer-Douglas-Peucker simplification for display geometry.
 
