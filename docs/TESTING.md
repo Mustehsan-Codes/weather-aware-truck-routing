@@ -83,6 +83,15 @@ All results below are from real runs on 2026-12-13. CI (GitHub Actions) repeats 
 - An oversized body returns `413 payload_too_large`; HTTP redirects to HTTPS.
 - On the static site, deep links serve the app, hashed assets are served `immutable`, the MapLibre worker (`.mjs`) is served as JavaScript, and CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` and `Permissions-Policy` headers are present.
 
+**Production data check**, 2026-12-14. A separate script, which imports nothing from the app, planned Dallas → Houston (10 mi, 45,000 lb) and Chicago → Denver (25 mi, 38,000 lb) on the live API and checked the results against the providers and the brief:
+
+- **Weather:** Open-Meteo was queried directly for every checkpoint's grid cell. All 214 checkpoints with weather matched the forecast at their ETA (wind within 0.05 mph after interpolation; rain + showers and snowfall exact). 621 sampled heatmap values matched too.
+- **Risk:** all 214 checkpoints matched the brief's tables and load rules, recomputed from the returned values. The same independent rules agreed with the app's risk code on 511,104 synthetic combinations covering every threshold and cargo edge.
+- **Routes:** 3 routes for both trips. The shape length is within 0.3% of the reported distance. Checkpoints sit at exact multiples of the spacing and within 0.5 mi of their place on the line. ETAs start at the departure time, never decrease, and end at the arrival time.
+- **Metrics and ranking:** Severe, High, No Travel and unknown miles and the average risk matched a recomputation from the checkpoints, and the recommendation matched the brief's priority order.
+- **Found and fixed:** checkpoint miles were measured on the shape length, about 0.1% shorter than the reported distance (1,017.3 vs 1,018.4 mi), so represented miles didn't quite add up to the route distance. They now use the reported length.
+- The Dallas → Houston run returned "No safe route". The live forecast had 1.19 in/hr of rain at Dallas and 2.39 in/hr near Houston at the trucks' arrival times. The brief puts rain above 1.00 in/hr at No Travel, and the direct Open-Meteo values were identical.
+
 ## Not tested
 
 - Load beyond the concurrency tests above.
