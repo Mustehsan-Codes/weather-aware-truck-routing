@@ -1,7 +1,8 @@
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
 
 import type { Heatmap, HeatmapVariable, Route, TripPlan } from '../types/api'
-import { RISK_META, ROUTE_COLORS } from './risk'
+import { formatDuration } from './format'
+import { formatMilesShort, RISK_META, ROUTE_COLORS } from './risk'
 
 export interface RouteProperties {
   id: string
@@ -9,7 +10,15 @@ export interface RouteProperties {
   eligible: boolean
 }
 
+export interface RouteLabelProperties {
+  id: string
+  color: string
+  /** Two lines, e.g. "Route A\n240 mi · 3 h 45 min". */
+  label: string
+}
+
 export interface CheckpointProperties {
+  routeId: string
   seq: number
   risk: string
   letter: string
@@ -35,25 +44,79 @@ export function routeFeatures(plan: TripPlan): FeatureCollection<LineString, Rou
   }
 }
 
-export function checkpointFeatures(route: Route | null): FeatureCollection<Point, CheckpointProperties> {
+/**
+ * One summary label per route, placed at the checkpoint (in the middle 60% of
+ * the route) that lies furthest from the other routes, so labels sit where
+ * the lines are apart instead of stacking on a shared highway.
+ */
+export function routeLabelFeatures(plan: TripPlan): FeatureCollection<Point, RouteLabelProperties> {
+  const squaredDistance = (a: [number, number], b: [number, number]) => {
+    const dx = (a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180)
+    const dy = a[1] - b[1]
+    return dx * dx + dy * dy
+  }
   return {
     type: 'FeatureCollection',
-    features: (route?.checkpoints ?? []).map((checkpoint) => {
-      const meta = RISK_META[checkpoint.final_risk]
-      return {
-        type: 'Feature',
-        id: checkpoint.seq,
-        geometry: { type: 'Point', coordinates: [checkpoint.lon, checkpoint.lat] },
-        properties: {
-          seq: checkpoint.seq,
-          risk: checkpoint.final_risk,
-          letter: meta.letter,
-          color: meta.color,
-          textColor: checkpoint.final_risk === 'unknown' ? meta.color : meta.onColor,
-          unknown: checkpoint.final_risk === 'unknown',
-        },
+    features: plan.routes.flatMap((route, index): Feature<Point, RouteLabelProperties>[] => {
+      const points = route.checkpoints.map((c): [number, number] => [c.lon, c.lat])
+      if (points.length === 0) return []
+      const others = plan.routes
+        .filter((other) => other.id !== route.id)
+        .flatMap((other) => other.checkpoints.map((c): [number, number] => [c.lon, c.lat]))
+      const from = Math.floor(points.length * 0.2)
+      const to = Math.max(from + 1, Math.ceil(points.length * 0.8))
+      let best = points[Math.floor(points.length / 2)] ?? points[0]
+      let bestGap = -1
+      for (const point of points.slice(from, to)) {
+        const gap = others.length ? Math.min(...others.map((other) => squaredDistance(point, other))) : 0
+        if (gap > bestGap) {
+          bestGap = gap
+          best = point
+        }
       }
+      return [
+        {
+          type: 'Feature',
+          id: index,
+          geometry: { type: 'Point', coordinates: best ?? points[0] ?? [0, 0] },
+          properties: {
+            id: route.id,
+            color: ROUTE_COLORS[index] ?? '#2563eb',
+            label: `${route.name}\n${formatMilesShort(route.distance_miles)} · ${formatDuration(route.duration_minutes)}`,
+          },
+        },
+      ]
     }),
+  }
+}
+
+/**
+ * Checkpoints of every route, tagged with their route. The map styles the
+ * selected route's checkpoints from this one upload, so changing the
+ * selection never re-uploads data.
+ */
+export function checkpointFeatures(plan: TripPlan | null): FeatureCollection<Point, CheckpointProperties> {
+  return {
+    type: 'FeatureCollection',
+    features: (plan?.routes ?? []).flatMap((route, routeIndex) =>
+      route.checkpoints.map((checkpoint): Feature<Point, CheckpointProperties> => {
+        const meta = RISK_META[checkpoint.final_risk]
+        return {
+          type: 'Feature',
+          id: routeIndex * 100_000 + checkpoint.seq,
+          geometry: { type: 'Point', coordinates: [checkpoint.lon, checkpoint.lat] },
+          properties: {
+            routeId: route.id,
+            seq: checkpoint.seq,
+            risk: checkpoint.final_risk,
+            letter: meta.letter,
+            color: meta.color,
+            textColor: checkpoint.final_risk === 'unknown' ? meta.color : meta.onColor,
+            unknown: checkpoint.final_risk === 'unknown',
+          },
+        }
+      }),
+    ),
   }
 }
 

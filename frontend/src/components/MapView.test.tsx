@@ -5,8 +5,10 @@ import type { HeatmapSettings } from './HeatmapControls'
 
 const mapInstances: FakeMap[] = []
 
+type Handler = (event?: unknown) => void
+
 class FakeMap {
-  handlers = new Map<string, () => void>()
+  handlers = new Map<string, Handler>()
   sources = new Map<string, { setData: ReturnType<typeof vi.fn> }>()
   setPaintProperty = vi.fn()
   setLayoutProperty = vi.fn()
@@ -17,13 +19,14 @@ class FakeMap {
   remove = vi.fn()
   getCanvas = () => ({ style: {} })
   getContainer = () => ({ clientWidth: 1000 })
+  queryRenderedFeatures = vi.fn(() => [])
   options: unknown
   constructor(options: unknown) {
     this.options = options
     mapInstances.push(this)
   }
-  on(event: string, layerOrHandler: unknown, handler?: () => void) {
-    if (typeof layerOrHandler === 'function') this.handlers.set(event, layerOrHandler as () => void)
+  on(event: string, layerOrHandler: unknown, handler?: Handler) {
+    if (typeof layerOrHandler === 'function') this.handlers.set(event, layerOrHandler as Handler)
     else if (handler) this.handlers.set(`${event}:${String(layerOrHandler)}`, handler)
   }
   addSource(id: string) {
@@ -41,8 +44,21 @@ class FakeMarker {
   remove = vi.fn()
 }
 
+const popups: FakePopup[] = []
+
 class FakePopup {
+  content: HTMLElement | null = null
+  constructor() {
+    popups.push(this)
+  }
   setText = () => this
+  setLngLat = () => this
+  setDOMContent = (content: HTMLElement) => {
+    this.content = content
+    return this
+  }
+  addTo = () => this
+  remove = vi.fn()
 }
 
 vi.mock('maplibre-gl', () => ({
@@ -56,13 +72,22 @@ vi.mock('maplibre-gl', () => ({
 
 const settings: HeatmapSettings = { visible: true, variable: 'wind_mph', hourIndex: 0, playing: false }
 
-async function renderMap(hourIndex = 0, variable: HeatmapSettings['variable'] = 'wind_mph') {
+async function renderMap(
+  hourIndex = 0,
+  variable: HeatmapSettings['variable'] = 'wind_mph',
+  onSelectRoute = vi.fn(),
+) {
   HTMLCanvasElement.prototype.getContext =
     (() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext
   const { MapView } = await import('./MapView')
   const plan = makePlan()
   const view = render(
-    <MapView plan={plan} selectedRoute={plan.routes[0] ?? null} heatmap={settings} onSelectRoute={vi.fn()} />,
+    <MapView
+      plan={plan}
+      selectedRoute={plan.routes[0] ?? null}
+      heatmap={settings}
+      onSelectRoute={onSelectRoute}
+    />,
   )
   const map = mapInstances.at(-1) as FakeMap
   map.handlers.get('load')?.()
@@ -71,10 +96,10 @@ async function renderMap(hourIndex = 0, variable: HeatmapSettings['variable'] = 
       plan={plan}
       selectedRoute={plan.routes[0] ?? null}
       heatmap={{ ...settings, hourIndex, variable }}
-      onSelectRoute={vi.fn()}
+      onSelectRoute={onSelectRoute}
     />,
   )
-  return { map, plan, view, MapView }
+  return { map, plan, view, MapView, onSelectRoute }
 }
 
 describe('MapView', () => {
@@ -113,6 +138,58 @@ describe('MapView', () => {
       6,
       3,
     ])
+  })
+
+  it("uploads every route's checkpoints once and styles the selection without re-uploading", async () => {
+    const { map, plan, view, MapView } = await renderMap()
+    const checkpoints = map.sources.get('checkpoints')?.setData
+    expect(checkpoints).toHaveBeenCalledTimes(1)
+    const uploaded = checkpoints?.mock.calls[0]?.[0] as { features: unknown[] }
+    expect(uploaded.features).toHaveLength(plan.routes.reduce((n, r) => n + r.checkpoints.length, 0))
+
+    view.rerender(
+      <MapView
+        plan={plan}
+        selectedRoute={plan.routes[1] ?? null}
+        heatmap={settings}
+        onSelectRoute={vi.fn()}
+      />,
+    )
+    expect(checkpoints).toHaveBeenCalledTimes(1)
+    expect(map.setFilter).toHaveBeenLastCalledWith('checkpoint-labels', ['==', ['get', 'routeId'], 'route-b'])
+    expect(map.setPaintProperty).toHaveBeenCalledWith('checkpoint-circles', 'circle-opacity', [
+      'case',
+      ['==', ['get', 'routeId'], 'route-b'],
+      1,
+      0.6,
+    ])
+  })
+
+  it('selects a route and shows its summary when the line is clicked', async () => {
+    const { map, onSelectRoute } = await renderMap()
+    map.handlers.get('click:route-line')?.({
+      point: { x: 1, y: 1 },
+      lngLat: { lng: -96, lat: 31 },
+      features: [{ properties: { id: 'route-b' } }],
+    })
+    expect(onSelectRoute).toHaveBeenCalledWith('route-b')
+    const text = popups.at(-1)?.content?.textContent ?? ''
+    expect(text).toContain('Route B')
+    expect(text).toContain('240 mi')
+    expect(text).toContain('3 h 50 min')
+    expect(text).toContain('I-45')
+  })
+
+  it('opens a checkpoint popup for any route and selects that route', async () => {
+    const { map, plan, onSelectRoute } = await renderMap()
+    const checkpoint = plan.routes[1]?.checkpoints[1]
+    map.handlers.get('click:checkpoint-circles')?.({
+      features: [{ properties: { routeId: 'route-b', seq: checkpoint?.seq } }],
+    })
+    expect(onSelectRoute).toHaveBeenCalledWith('route-b')
+    const text = popups.at(-1)?.content?.textContent ?? ''
+    expect(text).toMatch(/^Route B · Mile \d+/)
+    expect(text).not.toContain(' mi ·')
   })
 
   it('shows a fallback message without WebGL', async () => {

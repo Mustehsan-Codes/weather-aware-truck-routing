@@ -6,6 +6,7 @@ import {
   heatmapKey,
   positionAt,
   routeFeatures,
+  routeLabelFeatures,
   unavailablePointCount,
 } from './geojson'
 import { heatmapFilter, heatmapWeight } from './heatmapStyle'
@@ -59,7 +60,7 @@ describe('heatmap style', () => {
 })
 
 describe('route and checkpoint features', () => {
-  it('colours routes and records eligibility', () => {
+  it('colours and records eligibility for each route', () => {
     const plan = makePlan({ routes: [makeRoute('route-a'), makeRoute('route-b', 'blocked')] })
     plan.recommendation.ranking = [
       { route_id: 'route-a', status: 'complete', tier: 0, eligible: true },
@@ -72,12 +73,38 @@ describe('route and checkpoint features', () => {
     ])
   })
 
+  it('places one summary label per route where it is furthest from the other routes', () => {
+    const shared = [0, 1, 2, 3, 4].map((seq) => makeCheckpoint(seq))
+    const apart = makeCheckpoint(2, 'low', { lat: 40, lon: -90 })
+    const plan = makePlan({
+      routes: [
+        makeRoute('route-a', 'complete', { checkpoints: shared }),
+        makeRoute('route-b', 'complete', {
+          checkpoints: [shared[0], shared[1], apart, shared[3], shared[4]].filter((c) => c !== undefined),
+        }),
+      ],
+    })
+    const [, b] = routeLabelFeatures(plan).features
+    expect(routeLabelFeatures(plan).features).toHaveLength(2)
+    expect(b?.properties).toEqual({ id: 'route-b', color: '#7c3aed', label: 'Route B\n240 mi · 3 h 50 min' })
+    expect(b?.geometry.coordinates).toEqual([-90, 40])
+  })
+
+  it("includes every route's checkpoints, tagged with their route and unique ids", () => {
+    const plan = makePlan()
+    const features = checkpointFeatures(plan).features
+    const perRoute = plan.routes.map((r) => r.checkpoints.length)
+    expect(features).toHaveLength(perRoute.reduce((a, b) => a + b, 0))
+    expect(new Set(features.map((f) => f.properties.routeId))).toEqual(new Set(['route-a', 'route-b']))
+    expect(new Set(features.map((f) => f.id)).size).toBe(features.length)
+    expect(checkpointFeatures(null).features).toEqual([])
+  })
+
   it('marks unknown checkpoints as hollow grey with a question mark', () => {
-    const features = checkpointFeatures(makeRoute('route-a')).features
+    const features = checkpointFeatures(makePlan({ routes: [makeRoute('route-a')] })).features
     const unknown = features.find((f) => f.properties.unknown)
     expect(unknown?.properties).toMatchObject({ risk: 'unknown', letter: '?', color: '#6b7280' })
     expect(features[0]?.properties).toMatchObject({ risk: 'low', letter: 'L', unknown: false })
-    expect(checkpointFeatures(null).features).toEqual([])
   })
 
   it('computes bounds across all routes', () => {
