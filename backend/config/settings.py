@@ -115,7 +115,7 @@ REST_FRAMEWORK = {
 # External providers. All are free and keyless; see README "Data sources".
 OUTBOUND_USER_AGENT = os.environ.get(
     "OUTBOUND_USER_AGENT",
-    "weather-aware-truck-routing/1.0 (+https://github.com/mustehsan-ikonic/weather-aware-truck-routing)",
+    "weather-aware-truck-routing/1.0 (+https://github.com/Mustehsan-Codes/weather-aware-truck-routing)",
 )
 VALHALLA_URL = os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de/route")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
