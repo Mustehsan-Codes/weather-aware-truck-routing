@@ -1,9 +1,9 @@
 import { RISK_META, RISK_ORDER } from '../utils/risk'
 
-/** Compact one-line legend for checkpoint risk and route colours. */
+/** One-line legend for checkpoint risk, route colours and the truck marker. */
 export function MapLegend({ routes }: { routes: { name: string; color: string }[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] shadow-md backdrop-blur">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-700">
       <span className="font-semibold text-slate-800">Risk</span>
       {RISK_ORDER.map((risk) => {
         const meta = RISK_META[risk]
@@ -31,6 +31,12 @@ export function MapLegend({ routes }: { routes: { name: string; color: string }[
           {route.name}
         </span>
       ))}
+      {routes.length > 0 && (
+        <span className="inline-flex items-center gap-1">
+          <span aria-hidden className="h-3.5 w-3.5 rounded-full border-[3px] border-yellow-400 bg-navy-900" />
+          Truck at forecast hour
+        </span>
+      )}
     </div>
   )
 }

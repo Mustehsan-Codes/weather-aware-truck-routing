@@ -81,20 +81,18 @@ export default function App() {
         <main className="min-w-0 space-y-4">
           <section
             aria-label="Map of routes, risk-coded checkpoints and the weather heatmap"
-            className="relative h-[60vh] min-h-96 overflow-hidden rounded-lg bg-slate-200 shadow-sm lg:h-[68vh]"
+            className="overflow-hidden rounded-lg bg-white shadow-sm"
           >
-            <MapView
-              plan={plan}
-              selectedRoute={selectedRoute}
-              heatmap={heatmap}
-              onSelectRoute={selectRoute}
-            />
-            {plan && (
-              <div className="absolute top-2 left-2 right-12 sm:right-auto">
-                <HeatmapControls heatmap={plan.heatmap} settings={heatmap} onChange={setHeatmap} />
-              </div>
-            )}
-            <div className="absolute right-12 bottom-8 left-2 hidden sm:flex sm:justify-end">
+            {plan && <HeatmapControls heatmap={plan.heatmap} settings={heatmap} onChange={setHeatmap} />}
+            <div className="relative h-[55vh] min-h-80 bg-slate-200 lg:h-[64vh]">
+              <MapView
+                plan={plan}
+                selectedRoute={selectedRoute}
+                heatmap={heatmap}
+                onSelectRoute={selectRoute}
+              />
+            </div>
+            <div className="border-t border-slate-200 px-3 py-2">
               <MapLegend
                 routes={(plan?.routes ?? []).map((route, index) => ({
                   name: route.name,
