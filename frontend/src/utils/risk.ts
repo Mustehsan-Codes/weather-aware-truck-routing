@@ -1,4 +1,4 @@
-import type { AnalysisStatus, AssessedRisk, Route } from '../types/api'
+import type { AnalysisStatus, AssessedRisk, Checkpoint, Route } from '../types/api'
 
 interface RiskMeta {
   label: string
@@ -66,4 +66,25 @@ export function averageRiskLabel(average: number | null): string {
   if (average === null) return 'Not assessed'
   const levels = ['Low', 'Moderate', 'High', 'Severe', 'No Travel'] as const
   return `${average.toFixed(2)} (${levels[Math.min(4, Math.round(average))]})`
+}
+
+/**
+ * The factors that raised a checkpoint above Low, from the structured risk
+ * fields. Unassessed checkpoints keep the server's reason (why data is missing).
+ */
+export function riskFactors(checkpoint: Checkpoint): string[] {
+  const { weather } = checkpoint
+  if (!weather) return checkpoint.reasons
+  const factors: string[] = []
+  if (checkpoint.wind_risk !== 'low') {
+    factors.push(`Wind ${weather.wind_mph.toFixed(1)} mph: ${RISK_META[checkpoint.wind_risk].label}`)
+  }
+  if (checkpoint.rain_risk !== 'low') {
+    factors.push(`Rain ${weather.rain_in_hr.toFixed(2)} in/hr: ${RISK_META[checkpoint.rain_risk].label}`)
+  }
+  if (checkpoint.snow_risk !== 'low') {
+    factors.push(`Snow ${weather.snow_in_hr.toFixed(2)} in/hr: ${RISK_META[checkpoint.snow_risk].label}`)
+  }
+  if (checkpoint.load_rule_applied) factors.push(checkpoint.load_rule_applied)
+  return factors.length > 0 ? factors : ['All factors Low']
 }

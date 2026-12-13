@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react'
 
 import type { AssessedRisk, Checkpoint, Route } from '../types/api'
 import { formatDateTime, formatMiles } from '../utils/format'
-import { RISK_META, RISK_ORDER } from '../utils/risk'
+import { RISK_META, RISK_ORDER, riskFactors } from '../utils/risk'
 import { RiskBadge } from './RiskBadge'
 
 type SortKey = 'seq' | 'risk' | 'wind'
@@ -151,7 +151,7 @@ export function CheckpointTable({ route, selectedSeq = null, onSelect }: Checkpo
                   <RiskBadge risk={checkpoint.final_risk} />
                 </td>
                 <td className="px-2 py-1.5 text-slate-600">
-                  {checkpoint.reasons.map((reason, index) => (
+                  {riskFactors(checkpoint).map((reason, index) => (
                     <Fragment key={reason}>
                       {index > 0 && ' · '}
                       <span

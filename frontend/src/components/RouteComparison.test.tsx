@@ -141,6 +141,12 @@ describe('CheckpointTable', () => {
     expect(screen.getByText('Weather unavailable')).toBeInTheDocument()
   })
 
+  it('lists only the factors above Low', () => {
+    render(<CheckpointTable route={route} />)
+    expect(screen.getByText('All factors Low')).toBeInTheDocument()
+    expect(screen.getByText('Wind 40.0 mph: Severe')).toBeInTheDocument()
+  })
+
   it('highlights the load rule that changed the risk', () => {
     render(<CheckpointTable route={route} />)
     expect(screen.getByText('Wind 35–44 mph with a load over 40,000 lb is Severe')).toHaveClass(
