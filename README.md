@@ -79,5 +79,3 @@ All of them are free and need no key. The app credits each one where its data is
 - [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md): choices, assumptions and known limitations
 - [docs/API.md](docs/API.md): endpoints, request and response shapes, error codes
 - [docs/TESTING.md](docs/TESTING.md): what is tested and the latest results
-- [docs/DEV_LOG.md](docs/DEV_LOG.md): time log
-- [docs/LOOM_SCRIPT.md](docs/LOOM_SCRIPT.md): walkthrough outline
